@@ -1,70 +1,28 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: This will install the deployment runner on the selected subnet. The organization id and key are unique to your account and used for authorization and communication with deployment servers.
-Mappings:
-  RegionMap:
-    af-south-1:
-      AMI: ami-084d1c2c12b86ea36
-    ap-east-1:
-      AMI: ami-0c966ccace6b78e4e
-    ap-northeast-1:
-      AMI: ami-0859a922e97da072e
-    ap-northeast-2:
-      AMI: ami-025152658fe6240e2
-    ap-northeast-3:
-      AMI: ami-0e4cac0ac5c15824a
-    ap-south-1:
-      AMI: ami-0460b9f02758e2e0a
-    ap-south-2:
-      AMI: ami-0b376a55e03199748
-    ap-southeast-1:
-      AMI: ami-05adf7dfe6c03eacb
-    ap-southeast-2:
-      AMI: ami-0db1ccf311de68fe4
-    ap-southeast-3:
-      AMI: ami-0fe2bd79fa923af97
-    ap-southeast-4:
-      AMI: ami-07ed4880391464d13
-    ca-central-1:
-      AMI: ami-0d8a3dc47c9993e50
-    eu-central-1:
-      AMI: ami-0174a3ebb6416b80f
-    eu-central-2:
-      AMI: ami-01cac8faeb74638d2
-    eu-north-1:
-      AMI: ami-0ef5cb0515cf032c6
-    eu-south-1:
-      AMI: ami-0bc2182c6b81c80c7
-    eu-south-2:
-      AMI: ami-087423d02df84a6e9
-    eu-west-1:
-      AMI: ami-04df686f02a84aed0
-    eu-west-2:
-      AMI: ami-0523871f0587d3af3
-    eu-west-3:
-      AMI: ami-0766f05d9f49f327f
-    me-central-1:
-      AMI: ami-01f4432dd0e1702ff
-    sa-east-1:
-      AMI: ami-0a33a63b38ac87e02
-    us-east-1:
-      AMI: ami-03f17ca070198bdbb
-    us-east-2:
-      AMI: ami-035b4c0efb7a552ab
-    us-west-1:
-      AMI: ami-0c3e1ee148a3a59f8
-    us-west-2:
-      AMI: ami-0ff452433086f6534
 Parameters:
+  AmiId:
+    Default: /aws/service/ecs/optimized-ami/amazon-linux-2/kernel-5.10/recommended/image_id
+    Description: '[Do not update]. SSM path of the runner machine AMI, resolved at every stack update.'
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
   DeploymentRunnerSubnetId:
     AllowedPattern: ^(?!\s*$).+
     ConstraintDescription: Subnet is required
     Description: '[Required]. Please select Subnet where the runner will be deployed.'
     Type: AWS::EC2::Subnet::Id
+  InstanceType:
+    Default: m6a.large
+    Description: EC2 instance type of the runner machine. Change it from the Runners page in deployment.io.
+    Type: String
   Key:
     AllowedPattern: ^[a-zA-Z0-9]+$
     ConstraintDescription: API key must only contain uppercase and lowercase letters and numbers
     Description: '[Do not update]. This is your unique prefilled token key identifier that is used for communication with deployment.io.'
     Type: String
+  MaxInstances:
+    Default: 2
+    Description: '[Do not update]. Maximum number of runner machines.'
+    Type: Number
   OrganizationID:
     AllowedPattern: ^[a-zA-Z0-9]+$
     ConstraintDescription: Organization ID must only contain uppercase and lowercase letters and numbers
@@ -277,7 +235,8 @@ Resources:
           Fn::GetAtt:
             - DeploymentRunnerLaunchTemplatelinuxamd
             - LatestVersionNumber
-      MaxSize: "2"
+      MaxSize:
+        Ref: MaxInstances
       MinSize: "0"
       VPCZoneIdentifier:
         - Ref: DeploymentRunnerSubnetId
@@ -342,7 +301,7 @@ Resources:
             - Name: Service
               Value: go.deployment.io:443
             - Name: DockerImage
-              Value: docker.io/arorankit/deployment-runner-aws-controller-amd64:6
+              Value: docker.io/arorankit/deployment-runner-aws-controller-amd64:7
             - Name: DockerRunnerImage
               Value: docker.io/arorankit/deployment-runner-amd64:27
             - Name: Region
@@ -367,7 +326,7 @@ Resources:
                   - DeploymentRunnerBedrockRolelinuxamd
                   - Arn
           Essential: true
-          Image: docker.io/arorankit/deployment-runner-aws-controller-amd64:6
+          Image: docker.io/arorankit/deployment-runner-aws-controller-amd64:7
           Interactive: false
           LogConfiguration:
             LogDriver: awslogs
@@ -376,7 +335,7 @@ Resources:
               awslogs-group: dr-aws-controller-logs-group-linuxamd
               awslogs-region:
                 Ref: AWS::Region
-              awslogs-stream-prefix: "6"
+              awslogs-stream-prefix: "7"
           Name:
             Fn::Join:
               - '-'
@@ -581,11 +540,9 @@ Resources:
               - DeploymentEcsInstanceProfilelinuxamd
               - Arn
         ImageId:
-          Fn::FindInMap:
-            - RegionMap
-            - Ref: AWS::Region
-            - AMI
-        InstanceType: m6a.large
+          Ref: AmiId
+        InstanceType:
+          Ref: InstanceType
         MetadataOptions:
           HttpEndpoint: enabled
           HttpPutResponseHopLimit: 1
