@@ -1,8 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: This will install the deployment runner on the selected subnet. The organization id and key are unique to your account and used for authorization and communication with deployment servers.
 Parameters:
-  AmiId:
-    Default: /aws/service/ecs/optimized-ami/amazon-linux-2/kernel-5.10/recommended/image_id
+  Al2023AmiId:
+    Default: /aws/service/ecs/optimized-ami/amazon-linux-2023/recommended/image_id
     Description: '[Do not update]. SSM path of the runner machine AMI, resolved at every stack update.'
     Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
   DeploymentRunnerSubnetId:
@@ -540,7 +540,7 @@ Resources:
               - DeploymentEcsInstanceProfilelinuxamd
               - Arn
         ImageId:
-          Ref: AmiId
+          Ref: Al2023AmiId
         InstanceType:
           Ref: InstanceType
         MetadataOptions:
@@ -567,6 +567,9 @@ Resources:
           Fn::Base64:
             Fn::Sub: |
               #!/bin/bash
+              systemctl mask tmp.mount
+              if findmnt -n -t tmpfs /tmp >/dev/null; then umount /tmp || umount -l /tmp; fi
+              chmod 1777 /tmp
               echo "ECS_CLUSTER=dr-linuxamd-${OrganizationID}" >> /etc/ecs/ecs.config
       LaunchTemplateName:
         Fn::Join:
